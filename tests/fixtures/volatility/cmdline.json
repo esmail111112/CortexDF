@@ -1,0 +1,74 @@
+[
+  {
+    "Args": null,
+    "PID": 4,
+    "Process": "System",
+    "__children": []
+  },
+  {
+    "Args": null,
+    "PID": 188,
+    "Process": "Secure System",
+    "__children": []
+  },
+  {
+    "Args": null,
+    "PID": 232,
+    "Process": "Registry",
+    "__children": []
+  },
+  {
+    "Args": "\\SystemRoot\\System32\\smss.exe",
+    "PID": 992,
+    "Process": "smss.exe",
+    "__children": []
+  },
+  {
+    "Args": "%SystemRoot%\\system32\\csrss.exe ObjectDirectory=\\Windows SharedSection=1024,20480,768 Windows=On SubSystemType=Windows ServerDll=basesrv,1 ServerDll=winsrv:UserServerDllInitialization,3 ServerDll=sxssrv,4 ProfileControl=Off MaxRequestThreads=16",
+    "PID": 2268,
+    "Process": "csrss.exe",
+    "__children": []
+  },
+  {
+    "Args": "wininit.exe",
+    "PID": 2356,
+    "Process": "wininit.exe",
+    "__children": []
+  },
+  {
+    "Args": null,
+    "PID": 2364,
+    "Process": "csrss.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\WINDOWS\\system32\\services.exe",
+    "PID": 2504,
+    "Process": "services.exe",
+    "__children": []
+  },
+  {
+    "Args": "\\??\\C:\\WINDOWS\\system32\\lsaiso.exe -KeyGuard",
+    "PID": 2524,
+    "Process": "LsaIso.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\WINDOWS\\system32\\lsass.exe",
+    "PID": 2532,
+    "Process": "lsass.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\WINDOWS\\system32\\svchost.exe -k DcomLaunch -p",
+    "PID": 2664,
+    "Process": "svchost.exe",
+    "__children": []
+  },
+  {
+    "Args": "\"C:\\Windows\\System32\\WUDFHost.exe\" -HostGUID:{193a1820-d9ac-4997-8c55-be817523f6aa} -IoEventPortName:\\UMDFCommunicationPorts\\WUDF\\HostProcess-16972ba3-564e-40df-94a8-10eb16befeb8 -SystemEventPortName:\\UMDFCommunicationPorts\\WUDF\\HostProcess-bec4c771-42f4-4cf2-a078-1722661e7354 -IoCancelEventPortName:\\UMDFCommunicationPorts\\WUDF\\HostProcess-58a266c2-d028-403a-82ca-cac5e99a8e41 -NonStateChangingEventPortName:\\UMDFCommunicationPorts\\WUDF\\HostProcess-ae701a59-91d5-4d08-8909-511eac230beb -LifetimeId:284fdc83-c94b-418f-9ca7-90bf86318ef0 -DeviceGroupId:WudfDefaultDevicePool -HostArg:0",
+    "PID": 2696,
+    "Process": "WUDFHost.exe",
+    "__children": []
+  }
+]

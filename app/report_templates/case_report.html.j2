@@ -1,0 +1,570 @@
+{#- CortexDF case report.
+    One template, two renderings (see app/core/report.py):
+      mode == "html"  self-contained HTML, icons inlined as SVG;
+      mode == "pdf"   the same content for Qt's rich-text engine
+                      (app/core/report_pdf.py): icons as image resources, no page
+                      footer here (the PDF writer draws header / footer per page).
+    Only HTML / CSS that both a browser and QTextDocument support: tables for
+    layout, plain colours (no CSS variables, flex or grid), cell borders.
+    Severity is always an icon *shape* plus its text label -- never colour alone. -#}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Digital Forensics Report — {{ ctx.case.case_id }}</title>
+<style>
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 9pt; color: {{ c.text }};
+         {% if mode == "html" %}margin: 0; padding: 28px 36px; max-width: 1080px; background-color: #ffffff;{% endif %} }
+  h1 { font-size: 19pt; font-weight: 700; margin-top: 0; margin-bottom: 2pt; }
+  h2 { font-size: 12.5pt; font-weight: 700; color: {{ c.accent }};
+       margin-top: 18pt; margin-bottom: 5pt; }
+  h3 { font-size: 9.5pt; font-weight: 700; color: {{ c.muted }};
+       margin-top: 10pt; margin-bottom: 3pt; }
+  p { margin-top: 3pt; margin-bottom: 3pt; }
+  .sub { color: {{ c.faint }}; font-size: 8pt; }
+  .mono { font-family: Consolas, "DejaVu Sans Mono", monospace; font-size: 8pt; }
+  td.mono { font-size: 7.5pt; }
+  .note { color: {{ c.muted }}; font-style: italic; }
+  table.data { border-collapse: collapse; margin-top: 3pt; margin-bottom: 6pt; }
+  table.data th { background-color: {{ c.panel }}; font-weight: 600; text-align: left;
+                  border: {{ bw }} solid {{ c.border }}; {% if mode == "html" %}padding: 4px 6px;{% endif %} }
+  table.data td { border: {{ bw }} solid {{ c.border }}; vertical-align: top;
+                  {% if mode == "html" %}padding: 4px 6px;{% endif %} }
+  tr.alt td { background-color: {{ c.row_alt }}; }
+  table.kv td { vertical-align: top; {% if mode == "html" %}padding: 2px 8px 2px 0;{% endif %} }
+  td.k { color: {{ c.muted }}; }
+  table.tiles td.tile { background-color: {{ c.panel }}; vertical-align: top;
+                        {% if mode == "html" %}padding: 8px 10px;{% endif %} }
+  .tile-label { color: {{ c.muted }}; font-size: 7.5pt; font-weight: 600; }
+  .big { font-size: 15pt; font-weight: 700; }
+  table.callout { border-collapse: collapse; margin-top: 6pt; margin-bottom: 6pt; }
+  table.callout td { {% if mode == "html" %}padding: 9px 12px;{% endif %} }
+  td.warn { background-color: {{ c.warning_bg }}; border: {{ bw }} solid {{ c.warning }}; }
+  td.crit { background-color: {{ c.critical_bg }}; border: {{ bw }} solid {{ c.critical }}; }
+  .sev-CRITICAL { color: {{ c.critical }}; font-weight: 700; }
+  .sev-WARNING { color: {{ c.warning }}; font-weight: 700; }
+  .sev-INFO { color: {{ c.info }}; font-weight: 700; }
+  .band { font-weight: 700; }
+  .ok { color: {{ c.info }}; font-weight: 700; }
+  .bad { color: {{ c.critical }}; font-weight: 700; }
+  ul.lim li { margin-bottom: 3pt; }
+  .endnote { color: {{ c.faint }}; font-size: 7.5pt; margin-top: 18pt; }
+  {% if mode == "html" %}
+  svg.ico { vertical-align: -2px; }
+  h2 svg.ico { vertical-align: -3px; }
+  .endnote { border-top: 1px solid {{ c.border }}; padding-top: 8px; }
+  @page { size: A4; margin: 16mm; }
+  @media print {
+    body { padding: 0; max-width: none; }
+    h2, h3 { page-break-after: avoid; }
+    tr { page-break-inside: avoid; }
+    thead { display: table-header-group; }
+  }
+  {% endif %}
+</style>
+</head>
+<body>
+
+{#- ---------------------------------------------------------------- macros -#}
+{% macro sev(s) -%}
+<span class="sev-{{ s }}">{{ icon(sev_icon.get(s, "info")) }}&nbsp;{{ s }}</span>
+{%- endmacro %}
+{% macro table_open() -%}
+<table class="data" width="100%" cellspacing="0" cellpadding="{{ cellpad }}">
+{%- endmacro %}
+
+{% set sec = namespace(n=0) %}
+{% set crit_n = namespace(v=0) %}{% set warn_n = namespace(v=0) %}{% set info_n = namespace(v=0) %}
+{% for g in ctx.findings_by_severity %}
+  {% if g.severity == "CRITICAL" %}{% set crit_n.v = g.count %}{% elif g.severity == "WARNING" %}{% set warn_n.v = g.count %}{% else %}{% set info_n.v = g.count %}{% endif %}
+{% endfor %}
+
+<h1>Digital Forensics Report</h1>
+<p class="sub">Case <span class="mono">{{ ctx.case.case_id }}</span> · generated
+  {{ ctx.generated_at }} (UTC) by CortexDF {{ app_version }}</p>
+
+{% if ctx.snapshot.any_stale %}
+<table class="callout" width="100%" cellspacing="0" cellpadding="{{ calloutpad }}"><tr><td class="crit">
+  {{ icon("warning") }}&nbsp;<b>Warning: stale derived data.</b>
+  At generation time the case's derived data was out of date
+  {%- if ctx.snapshot.correlation_is_stale %} (the timeline and IOCs were built before a
+  later analysis run){% endif %}
+  {%- if ctx.snapshot.risk_is_stale %} (the risk score was computed before a later change
+  to its inputs){% endif %}.
+  The IOC, timeline, MITRE ATT&amp;CK and risk sections may therefore not reflect the most
+  recent analysis. In the application, run <b>Build timeline &amp; IOCs</b> and
+  <b>Recompute Risk Score</b>, then generate this report again.
+</td></tr></table>
+{% endif %}
+
+{#- ---------------------------------------------------------------- summary -#}
+<table class="tiles" width="100%" cellspacing="{{ tilespace }}" cellpadding="{{ tilepad }}">
+  <tr>
+    <td class="tile" width="25%">
+      <span class="tile-label">CASE</span><br>
+      <span class="mono" style="font-size: 10.5pt; font-weight: 700;">{{ ctx.case.case_id }}</span><br>
+      <span>{{ ctx.case.title }}</span>
+    </td>
+    <td class="tile" width="25%">
+      <span class="tile-label">RISK SCORE</span><br>
+      {% if ctx.risk %}
+      <span class="big">{{ ctx.risk.total_score }}</span>&nbsp;
+      <span class="band" style="color: {{ band_color(ctx.risk.band) }};">{{ ctx.risk.band }}</span><br>
+      <span class="sub">prioritization aid — see section {{ risk_section_no }}</span>
+      {% else %}
+      <span class="big">—</span><br><span class="sub">not computed</span>
+      {% endif %}
+    </td>
+    <td class="tile" width="25%">
+      <span class="tile-label">EVIDENCE ITEMS</span><br>
+      <span class="big">{{ ctx.evidence | length }}</span><br>
+      <span class="sub">{{ ctx.evidence | map(attribute="evidence_type") | unique | join(", ") or "none imported" }}</span>
+    </td>
+    <td class="tile" width="25%">
+      <span class="tile-label">KEY FINDINGS</span><br>
+      <span class="big">{{ crit_n.v + warn_n.v }}</span>
+      <span class="sub">of {{ ctx.finding_count }}</span><br>
+      <span class="sub">{{ icon("critical") }} {{ crit_n.v }} critical &nbsp;
+        {{ icon("warning") }} {{ warn_n.v }} warning &nbsp; {{ icon("info") }} {{ info_n.v }} info</span>
+    </td>
+  </tr>
+  <tr>
+    <td class="tile">
+      <span class="tile-label">INVESTIGATOR</span><br>
+      <span>{{ ctx.case.investigator_name }}</span><br>
+      <span class="sub">status: {{ ctx.case.status }}{% if ctx.case.archived %} · archived{% endif %}</span>
+    </td>
+    <td class="tile">
+      <span class="tile-label">INDICATORS OF COMPROMISE</span><br>
+      <span class="big">{{ "{:,}".format(ctx.ioc_total) }}</span><br>
+      <span class="sub">{{ ctx.iocs_correlated | length }} corroborated across source types</span>
+    </td>
+    <td class="tile">
+      <span class="tile-label">TIMELINE EVENTS</span><br>
+      <span class="big">{{ "{:,}".format(ctx.timeline_total) }}</span><br>
+      <span class="sub">{{ ctx.timeline_linked | length }} linked to a finding</span>
+    </td>
+    <td class="tile">
+      <span class="tile-label">CHAIN OF CUSTODY</span><br>
+      {% if ctx.custody.intact %}{{ icon("ok") }}&nbsp;<span class="ok">Intact</span>
+      {% else %}{{ icon("critical") }}&nbsp;<span class="bad">Broken</span>{% endif %}<br>
+      <span class="sub">{{ ctx.custody.total_events }} events for this case</span>
+    </td>
+  </tr>
+</table>
+
+{#- ---------------------------------------------------------------- 1 case -#}
+{% set sec.n = sec.n + 1 %}<h2>{{ icon("summary", 13) }}&nbsp; {{ sec.n }}. Case Summary</h2>
+<table class="kv" width="100%" cellspacing="0" cellpadding="{{ kvpad }}">
+  <tr><td class="k" width="26%">Case ID</td><td class="mono">{{ ctx.case.case_id }}</td></tr>
+  <tr><td class="k">Title</td><td>{{ ctx.case.title }}</td></tr>
+  <tr><td class="k">Description</td><td>{{ ctx.case.description or "—" }}</td></tr>
+  <tr><td class="k">Investigator</td><td>{{ ctx.case.investigator_name }}</td></tr>
+  <tr><td class="k">Created (UTC)</td><td class="mono">{{ ctx.case.created_at }}</td></tr>
+  <tr><td class="k">Status</td><td>{{ ctx.case.status }}{% if ctx.case.archived %} · archived{% endif %}</td></tr>
+  <tr><td class="k">Chain of custody</td><td>
+    {% if ctx.custody.intact %}{{ icon("ok") }}&nbsp;<span class="ok">Intact</span>
+    {% else %}{{ icon("critical") }}&nbsp;<span class="bad">Broken at event #{{ ctx.custody.broken_at_event_id }}</span>{% endif %}
+    <span class="sub">({{ ctx.custody.total_events }} events for this case; the chain is a single
+    hash chain across all cases)</span></td></tr>
+  {% if ctx.custody.imported.present %}
+  <tr><td class="k">Imported custody record</td><td>
+    {% if ctx.custody.imported.subsequence_self_consistent %}{{ icon("ok") }}&nbsp;<span class="ok">Internally verified</span>
+    {% else %}{{ icon("critical") }}&nbsp;<span class="bad">Not self-consistent (first failing origin event #{{ ctx.custody.imported.first_inconsistent_origin_event_id }})</span>{% endif %}
+    <span class="sub">({{ ctx.custody.imported.event_count }} event(s) carried verbatim from the source bundle)</span>
+    <p class="sub">{{ ctx.custody.imported.note }}</p></td></tr>
+  {% endif %}
+</table>
+
+{#- ---------------------------------------------------------------- 2 evidence -#}
+{% set sec.n = sec.n + 1 %}<h2>{{ icon("evidence", 13) }}&nbsp; {{ sec.n }}. Evidence and Integrity</h2>
+{% for e in ctx.evidence %}
+<h3>#{{ e.evidence_id }} — {{ e.file_name }}{% if e.archived %} (archived){% endif %}</h3>
+<table class="kv" width="100%" cellspacing="0" cellpadding="{{ kvpad }}">
+  <tr><td class="k" width="26%">Type</td><td>{{ e.evidence_type }}</td></tr>
+  <tr><td class="k">Size</td><td>{{ e.size_bytes | humansize }} ({{ "{:,}".format(e.size_bytes or 0) }} bytes)</td></tr>
+  <tr><td class="k">SHA-256</td><td class="mono">{{ e.sha256 or "—" }}</td></tr>
+  <tr><td class="k">Imported (UTC)</td><td class="mono">{{ e.imported_at }}</td></tr>
+  <tr><td class="k">Imported from</td><td class="mono">{{ e.source_path }}</td></tr>
+  <tr><td class="k">Stored original</td><td class="mono">{{ e.stored_path }}</td></tr>
+</table>
+{% if e.ever_failed %}
+<table class="callout" width="100%" cellspacing="0" cellpadding="{{ calloutpad }}"><tr><td class="warn">
+  {{ icon("warning") }}&nbsp;This evidence item has a <b>verification failure</b> in its history.
+  It is shown below in full: a past integrity failure is part of the record.
+</td></tr></table>
+{% endif %}
+{% if e.verification_history %}
+{{ table_open() }}
+  <thead><tr><th width="24%">Time (UTC)</th><th width="18%">Event</th><th width="13%">Actor</th><th>Result</th></tr></thead>
+  <tbody>
+  {% for h in e.verification_history %}
+  <tr class="{{ loop.cycle('', 'alt') }}">
+    <td class="mono">{{ h.timestamp }}</td>
+    <td>{% if h.event_type == "VERIFICATION_FAILED" %}{{ icon("critical") }}&nbsp;<span class="bad">Verification failed</span>{% else %}Verified{% endif %}</td>
+    <td>{{ h.actor }}</td>
+    <td class="mono">{{ h.result }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="note">No verification events are recorded for this evidence item.</p>
+{% endif %}
+{% else %}
+<p class="note">No evidence has been imported into this case.</p>
+{% endfor %}
+
+{#- ---------------------------------------------------------------- 3 analysis -#}
+{% set sec.n = sec.n + 1 %}<h2>{{ icon("analysis", 13) }}&nbsp; {{ sec.n }}. Analysis Performed</h2>
+<h3>Analyzer runs per evidence item</h3>
+{% if ctx.analysis_runs %}
+{{ table_open() }}
+  <thead><tr><th width="9%">Evidence</th><th width="10%">Analyzer</th><th width="18%">Tool</th><th>Module</th><th width="14%">Status</th><th width="24%">Started / finished (UTC)</th></tr></thead>
+  <tbody>
+  {% for r in ctx.analysis_runs %}
+  <tr class="{{ loop.cycle('', 'alt') }}">
+    <td>#{{ r.evidence_id }}</td>
+    <td>{{ r.analyzer_type }}</td>
+    <td class="mono">{{ r.tool_name }}{% if r.tool_version %} {{ r.tool_version }}{% endif %}</td>
+    <td class="mono">{{ r.plugin_or_module or "—" }}</td>
+    <td>{% if r.status == "FAILED" %}{{ icon("critical") }}&nbsp;<span class="bad">{{ r.status }}</span>{% else %}{{ r.status }}{% endif %}</td>
+    <td class="mono">{{ r.started_at }}<br>{{ r.finished_at or "—" }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="note">No analyzer runs are recorded for this case's evidence.</p>
+{% endif %}
+
+<h3>Case-level processing (recorded in the chain of custody)</h3>
+{% if ctx.stage_events %}
+{{ table_open() }}
+  <thead><tr><th width="24%">Time (UTC)</th><th width="22%">Event</th><th width="20%">Tool</th><th>Result</th></tr></thead>
+  <tbody>
+  {% for s in ctx.stage_events %}
+  <tr class="{{ loop.cycle('', 'alt') }}">
+    <td class="mono">{{ s.timestamp }}</td>
+    <td>{{ s.event_type | event_label }}</td>
+    <td class="mono">{{ s.tool_used }}</td>
+    <td class="mono">{{ s.result }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="note">The timeline, IOC and risk-scoring stages have not been run for this case.</p>
+{% endif %}
+
+{#- ---------------------------------------------------------------- 4 findings -#}
+{% set sec.n = sec.n + 1 %}<h2>{{ icon("findings", 13) }}&nbsp; {{ sec.n }}. Findings ({{ ctx.finding_count }})</h2>
+{% for grp in ctx.findings_by_severity %}
+<h3>{{ sev(grp.severity) }} &nbsp;{{ grp.count }} finding(s)</h3>
+{% for cat in grp.categories %}
+<p class="sub"><b>{{ cat.category }}</b></p>
+{{ table_open() }}
+  <thead><tr><th width="31%">Title</th><th>Summary</th><th width="24%">Recorded (UTC)</th></tr></thead>
+  <tbody>
+  {% for f in cat.findings %}
+  <tr class="{{ loop.cycle('', 'alt') }}">
+    <td>{{ f.title }}<br><span class="sub mono">#{{ f.finding_id }} · {{ f.source_reference }}</span></td>
+    <td>{{ f.summary }}</td>
+    <td class="mono">{{ f.created_at }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endfor %}
+{% else %}
+<p class="note">There are no active findings for this case.</p>
+{% endfor %}
+
+{#- ---------------------------------------------------------------- network -#}
+{% if ctx.network %}
+{% set sec.n = sec.n + 1 %}<h2>{{ icon("network", 13) }}&nbsp; {{ sec.n }}. Network Analysis (Packet Captures)</h2>
+<p class="note">Connections, DNS, unencrypted HTTP and TLS handshake metadata read from the
+case's packet captures. Nothing was decrypted. Pattern detections are timing and count
+measurements against fixed, documented thresholds — not verdicts that traffic is
+malicious.</p>
+{% for n in ctx.network["items"] %}
+<h3>#{{ n.evidence_id }} — {{ n.file_name }}</h3>
+{% if not n.analysed %}
+<p class="note">This capture has not been analyzed.</p>
+{% else %}
+<table class="kv" width="100%" cellspacing="0" cellpadding="{{ kvpad }}">
+  <tr><td class="k" width="26%">Connections</td><td class="mono">{{ "{:,}".format(n.counts.connections) }}</td></tr>
+  <tr><td class="k">DNS transactions</td><td class="mono">{{ "{:,}".format(n.counts.dns) }}</td></tr>
+  <tr><td class="k">HTTP requests</td><td class="mono">{{ "{:,}".format(n.counts.http) }}</td></tr>
+  <tr><td class="k">TLS handshakes</td><td class="mono">{{ "{:,}".format(n.counts.tls) }}</td></tr>
+  <tr><td class="k">HTTP objects</td><td class="mono">{{ n.counts.files_reconstructed }} reconstructed of {{ n.counts.files }} seen</td></tr>
+</table>
+{% if n.protocols %}
+<p class="sub"><b>Application protocols</b> (observed = the protocol was parsed on the connection;
+port guess = only a well-known port matched)</p>
+{{ table_open() }}
+  <thead><tr><th>Protocol</th><th width="14%">Connections</th><th width="12%">Observed</th><th width="12%">Port guess</th><th width="14%">Packets</th><th width="16%">Bytes</th></tr></thead>
+  <tbody>
+  {% for p in n.protocols %}
+  <tr class="{{ loop.cycle('', 'alt') }}"><td>{{ p.app_protocol }}</td><td class="mono">{{ "{:,}".format(p.connections) }}</td>
+      <td class="mono">{{ p.observed or 0 }}</td><td class="mono">{{ p.port_inferred or 0 }}</td>
+      <td class="mono">{{ "{:,}".format(p.packets or 0) }}</td><td class="mono">{{ "{:,}".format(p.bytes or 0) }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{{ table_open() }}
+  <thead><tr><th>Capture file</th><th width="10%">Format</th><th width="10%">Packets</th><th width="24%">First / last packet (UTC)</th><th width="24%">Read notes</th></tr></thead>
+  <tbody>
+  {% for cap in n.captures %}
+  <tr class="{{ loop.cycle('', 'alt') }}">
+    <td class="mono">{{ cap.source_file }}</td>
+    <td>{{ cap.file_format }}{% if cap.gzip %} (gzip){% endif %}</td>
+    <td class="mono">{{ "{:,}".format(cap.frames) }}</td>
+    <td class="mono">{{ cap.first_packet or "—" }}<br>{{ cap.last_packet or "—" }}</td>
+    <td>
+      {% if cap.stopped_early %}<span class="bad">Reading stopped early: {{ cap.stopped_early }}</span><br>{% endif %}
+      {% if cap.truncated_tail %}Ends mid-packet (the capture stopped abruptly)<br>{% endif %}
+      {% if cap.snaplen_truncated_frames %}{{ cap.snaplen_truncated_frames }} packet(s) cut by snaplen<br>{% endif %}
+      {% for k, v in cap.not_decoded.items() %}<span class="sub">{{ k }}: {{ v }}</span><br>{% endfor %}
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<p class="sub"><b>Traffic patterns ({{ n.pattern_findings | length }})</b></p>
+{% if n.pattern_findings %}
+{{ table_open() }}
+  <thead><tr><th width="34%">Pattern</th><th>Measurement</th></tr></thead>
+  <tbody>
+  {% for f in n.pattern_findings %}
+  <tr class="{{ loop.cycle('', 'alt') }}"><td>{{ f.title }}<br><span class="sub mono">#{{ f.finding_id }}</span></td><td>{{ f.summary }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="note">No connection series met the regular-interval thresholds and no
+port-scan-shaped window was found. That is a statement about these thresholds, not
+a statement that the traffic is benign.</p>
+{% endif %}
+
+{% for title, rows, col in [("Most-queried DNS names", n.top_dns, "Name"),
+                            ("Most frequent TLS server names (SNI)", n.top_sni, "Server name"),
+                            ("Most frequent HTTP hosts", n.top_http_hosts, "Host"),
+                            ("Most frequent connection destinations", n.top_destinations, "Address")] %}
+<p class="sub"><b>{{ title }}</b></p>
+{% if rows %}
+{{ table_open() }}
+  <thead><tr><th>{{ col }}</th><th width="14%">Rows</th></tr></thead>
+  <tbody>
+  {% for r in rows %}<tr class="{{ loop.cycle('', 'alt') }}"><td class="mono">{{ r.value }}</td><td class="mono">{{ r.n }}</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="note">None in this capture.</p>{% endif %}
+{% endfor %}
+
+<p class="sub"><b>HTTP objects ({{ n.files_total }})</b></p>
+{% if n.files %}
+{% if n.files_total > n.files | length %}
+<p class="note">Showing the first {{ n.files | length }} of {{ n.files_total }}; the full list
+is in the application's Network Analysis view.</p>
+{% endif %}
+{{ table_open() }}
+  <thead><tr><th width="24%">Time (UTC)</th><th width="12%">Status</th><th>Object</th><th width="9%">Size</th><th width="27%">SHA-256 / reason</th></tr></thead>
+  <tbody>
+  {% for f in n.files %}
+  <tr class="{{ loop.cycle('', 'alt') }}">
+    <td class="mono">{{ f.timestamp or "—" }}</td>
+    <td>{{ f.status | status_label }}<br><span class="sub">{{ f.direction }}</span></td>
+    <td class="mono">{{ f.file_name }}<br><span class="sub">{{ f.host or "" }}{{ f.uri or "" }}</span></td>
+    <td class="mono">{{ f.size_bytes if f.size_bytes is not none else f.transferred_bytes }}</td>
+    <td class="mono">{{ f.sha256 or "" }}{% if f.status_reason %}<br><span class="sub">{{ f.status_reason }}</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="note">No HTTP objects were transferred in this capture's unencrypted traffic.</p>
+{% endif %}
+{% endif %}
+{% endfor %}
+{% endif %}
+
+{#- ---------------------------------------------------------------- IOCs -#}
+{% set sec.n = sec.n + 1 %}<h2>{{ icon("iocs", 13) }}&nbsp; {{ sec.n }}. Indicators of Compromise ({{ ctx.ioc_total }})</h2>
+<h3>Corroborated across two or more source types ({{ ctx.iocs_correlated | length }})</h3>
+{% if ctx.iocs_correlated %}
+{{ table_open() }}
+  <thead><tr><th width="12%">Type</th><th>Value</th><th width="20%">Sources</th><th width="7%">Rows</th><th width="24%">First / last seen (UTC)</th></tr></thead>
+  <tbody>
+  {% for i in ctx.iocs_correlated %}
+  <tr class="{{ loop.cycle('', 'alt') }}">
+    <td>{{ i.ioc_type | ioc_label }}</td>
+    <td class="mono">{{ i.value }}</td>
+    <td>{{ i.source_tables | map("source_label") | join(", ") if i.source_tables else "—" }}</td>
+    <td class="mono">{{ i.source_count }}</td>
+    <td class="mono">{{ i.first_seen or "—" }}<br>{{ i.last_seen or "—" }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="note">No IOC is corroborated across source types.</p>
+{% endif %}
+
+<h3>Single source ({{ ctx.iocs_single_total }})</h3>
+{% if ctx.iocs_single %}
+{% if ctx.iocs_single_total > ctx.iocs_single | length %}
+<p class="note">Showing the {{ ctx.iocs_single | length }} most-referenced of
+{{ ctx.iocs_single_total }} single-source IOCs; the full set is in the application's
+IOCs view.</p>
+{% endif %}
+{{ table_open() }}
+  <thead><tr><th width="12%">Type</th><th>Value</th><th width="7%">Rows</th><th width="24%">First / last seen (UTC)</th></tr></thead>
+  <tbody>
+  {% for i in ctx.iocs_single %}
+  <tr class="{{ loop.cycle('', 'alt') }}">
+    <td>{{ i.ioc_type | ioc_label }}</td>
+    <td class="mono">{{ i.value }}</td>
+    <td class="mono">{{ i.source_count }}</td>
+    <td class="mono">{{ i.first_seen or "—" }}<br>{{ i.last_seen or "—" }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="note">There are no single-source IOCs.</p>
+{% endif %}
+
+{#- ---------------------------------------------------------------- timeline -#}
+{% set sec.n = sec.n + 1 %}<h2>{{ icon("timeline", 13) }}&nbsp; {{ sec.n }}. Timeline (Excerpt)</h2>
+<p class="note">The unified timeline holds <b>{{ "{:,}".format(ctx.timeline_total) }}</b>
+events and is <b>not</b> reproduced in full here; it is available in the application's
+Timeline view (including the on-demand $MFT view). Below: every timeline event linked to
+a finding, followed by a capped chronological sample.</p>
+{% if ctx.timeline_total %}
+<h3>Events linked to a finding ({{ ctx.timeline_linked | length }}{% if ctx.timeline_linked | length >= 500 %}, capped{% endif %})</h3>
+{% if ctx.timeline_linked %}
+{{ table_open() }}
+  <thead><tr><th width="24%">Time (UTC)</th><th width="18%">Type</th><th width="13%">Source</th><th width="10%">Evidence</th><th>Summary</th></tr></thead>
+  <tbody>
+  {% for e in ctx.timeline_linked %}
+  <tr class="{{ loop.cycle('', 'alt') }}"><td class="mono">{{ e.timestamp }}</td><td>{{ e.event_type }}</td>
+      <td>{{ e.source_table | source_label }}</td><td>{{ "#%s"|format(e.evidence_id) if e.evidence_id else "—" }}</td>
+      <td>{{ e.summary }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="note">No timeline events are linked to a finding.</p>
+{% endif %}
+<h3>Chronological sample (first {{ ctx.timeline_sample | length }})</h3>
+{{ table_open() }}
+  <thead><tr><th width="24%">Time (UTC)</th><th width="18%">Type</th><th width="13%">Source</th><th width="10%">Evidence</th><th>Summary</th></tr></thead>
+  <tbody>
+  {% for e in ctx.timeline_sample %}
+  <tr class="{{ loop.cycle('', 'alt') }}"><td class="mono">{{ e.timestamp }}</td><td>{{ e.event_type }}</td>
+      <td>{{ e.source_table | source_label }}</td><td>{{ "#%s"|format(e.evidence_id) if e.evidence_id else "—" }}</td>
+      <td>{{ e.summary }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% elif ctx.snapshot.correlation_built_at %}
+<p class="note">The timeline has been built but holds no stored events. (Packet-capture
+connection starts are not stored in the timeline; they are available on demand in the
+application's Timeline view, "Network connections".)</p>
+{% else %}
+<p class="note">The timeline has not been built yet.</p>
+{% endif %}
+
+{#- ---------------------------------------------------------------- MITRE -#}
+{% set sec.n = sec.n + 1 %}<h2>{{ icon("mitre", 13) }}&nbsp; {{ sec.n }}. MITRE ATT&amp;CK Mapping</h2>
+<p class="note">Techniques are mapped <b>only from the deterministic signals present in this
+case</b>. This is not a claim of comprehensive ATT&amp;CK coverage. Every technique ID was
+verified against the current MITRE ATT&amp;CK documentation.</p>
+{% if ctx.mitre %}
+{{ table_open() }}
+  <thead><tr><th width="11%">Technique</th><th width="24%">Name</th><th width="16%">Tactic(s)</th><th>Rationale</th></tr></thead>
+  <tbody>
+  {% for m in ctx.mitre %}
+  <tr class="{{ loop.cycle('', 'alt') }}">
+    <td class="mono">{{ m.technique_id }}</td>
+    <td>{{ m.technique_name }}</td>
+    <td>{{ m.tactic }}</td>
+    <td>{{ m.rationale }}<br><span class="sub">triggered by {% if m.finding_id %}finding #{{ m.finding_id }}{% elif m.ioc_id %}IOC #{{ m.ioc_id }}{% else %}—{% endif %}</span></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="note">No ATT&amp;CK techniques were mapped from this case's signals.</p>
+{% endif %}
+{% for n in ctx.mitre_notes %}
+<p class="note">Note: {{ n }}</p>
+{% endfor %}
+
+{#- ---------------------------------------------------------------- risk -#}
+{% set sec.n = sec.n + 1 %}<h2>{{ icon("risk", 13) }}&nbsp; {{ sec.n }}. Risk Score</h2>
+<table class="callout" width="100%" cellspacing="0" cellpadding="{{ calloutpad }}"><tr><td class="warn">
+  {{ icon("warning") }}&nbsp;<b>{{ ctx.disclaimer }}</b>
+</td></tr></table>
+{% if ctx.risk %}
+<table class="tiles" cellspacing="0" cellpadding="{{ tilepad }}"><tr><td class="tile">
+  <span class="big">{{ ctx.risk.total_score }}</span>&nbsp;
+  <span class="band big" style="color: {{ band_color(ctx.risk.band) }};">{{ ctx.risk.band }}</span>
+  &nbsp;<span class="sub">computed {{ ctx.risk.computed_at }} (UTC)</span>
+</td></tr></table>
+<p class="sub">Activity window (plausible timestamps only):
+  {{ ctx.risk.activity_window[0] or "—" }} to {{ ctx.risk.activity_window[1] or "—" }}.
+  {{ ctx.risk.implausible_timestamps_ignored }} implausible (far-future) timestamp(s) were
+  excluded from every recency calculation.</p>
+{{ table_open() }}
+  <thead><tr><th width="8%">Points</th><th width="24%">Component</th><th>Reason</th><th width="17%">Evidence link</th></tr></thead>
+  <tbody>
+  {% for comp in ctx.risk.components %}
+  <tr class="{{ loop.cycle('', 'alt') }}">
+    <td class="mono">+{{ comp.points }}</td>
+    <td class="mono">{{ comp.key }}</td>
+    <td>{{ comp.reason }}</td>
+    <td class="sub">
+      {%- set parts = [] -%}
+      {%- if comp.finding_id %}{% set _ = parts.append("finding #" ~ comp.finding_id) %}{% endif -%}
+      {%- if comp.ioc_id %}{% set _ = parts.append("IOC #" ~ comp.ioc_id) %}{% endif -%}
+      {%- if comp.mapping_id %}{% set _ = parts.append("ATT&CK mapping #" ~ comp.mapping_id) %}{% endif -%}
+      {{ parts | join(", ") if parts else "—" }}
+    </td>
+  </tr>
+  {% endfor %}
+  <tr><td class="mono"><b>{{ ctx.risk.total_score }}</b></td><td colspan="3"><b>Total</b></td></tr>
+  </tbody>
+</table>
+{% else %}
+<p class="note">Risk scoring has not been run for this case.</p>
+{% endif %}
+
+{#- ---------------------------------------------------------------- limits -#}
+{% set sec.n = sec.n + 1 %}<h2>{{ icon("limitations", 13) }}&nbsp; {{ sec.n }}. Limitations and Scope</h2>
+<ul class="lim">
+  {% for l in ctx.limitations %}<li>{{ l }}</li>{% endfor %}
+</ul>
+
+{#- ---------------------------------------------------------------- provenance -#}
+{% set sec.n = sec.n + 1 %}<h2>{{ icon("provenance", 13) }}&nbsp; {{ sec.n }}. Report Provenance</h2>
+<table class="kv" width="100%" cellspacing="0" cellpadding="{{ kvpad }}">
+  <tr><td class="k" width="34%">Report generated (UTC)</td><td class="mono">{{ ctx.generated_at }}</td></tr>
+  <tr><td class="k">Timeline and IOCs built (UTC)</td><td class="mono">{{ ctx.snapshot.correlation_built_at or "not built" }}</td></tr>
+  <tr><td class="k">Risk score computed (UTC)</td><td class="mono">{{ ctx.snapshot.risk_computed_at or "not computed" }}</td></tr>
+  <tr><td class="k">Derived data stale at generation</td>
+      <td>{% if ctx.snapshot.any_stale %}{{ icon("warning") }}&nbsp;<span class="bad">Yes — see the warning at the top</span>{% else %}<span class="ok">No</span>{% endif %}</td></tr>
+  <tr><td class="k">Chain of custody at generation</td>
+      <td>{% if ctx.custody.intact %}{{ icon("ok") }}&nbsp;<span class="ok">Intact</span>{% else %}{{ icon("critical") }}&nbsp;<span class="bad">Broken</span>{% endif %}</td></tr>
+  <tr><td class="k">Generated by</td><td>CortexDF {{ app_version }}</td></tr>
+</table>
+
+<p class="endnote">CortexDF — Digital Forensics Platform (graduation project). This report is
+generated from the case database at a point in time; re-running any analysis stage changes
+the underlying data. Report versions are never overwritten.</p>
+
+</body>
+</html>

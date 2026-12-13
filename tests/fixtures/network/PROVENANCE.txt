@@ -1,0 +1,104 @@
+Real packet captures used as ground truth by the Network Analyzer tests.
+
+Every file here is an unmodified public sample capture published on the
+Wireshark project's sample-captures page for exactly this purpose (testing
+protocol dissectors):
+
+    https://wiki.wireshark.org/SampleCaptures
+
+and downloaded from the attachment links on that page:
+
+    https://wiki.wireshark.org/uploads/27707187aeb30df68e70c8fb9d614981/http.cap
+    https://wiki.wireshark.org/uploads/96afe21b136f715d5b96df4a646c57d9/pcapng-example.pcapng
+    https://wiki.wireshark.org/uploads/__moin_import__/attachments/SampleCaptures/<name>
+        for every other file, and for NMap-Captures.zip (listed on the page
+        as "NMap Captures.zip")
+
+For http2-16-ssl, imap-ssl, xmpp-ssl and pgsql-ssl the page gives Peter Wu's
+wireshark-notes repository (git.lekensteyn.nl/peter/wireshark-notes) as the
+origin; it names Gerald Combs as the contributor of NTP_sync.pcap.
+
+Downloaded 2026-09-21. Re-checked 2026-09-22: every file is byte-identical to
+its download and is linked from the copy of the page saved at download time.
+No capture contains CortexDF case data. The SHA-256 of each file is asserted by
+tests/test_network_fixtures.py, so a changed byte (for example a line-ending
+conversion) fails loudly instead of silently shifting what the parser tests
+measure.
+
+file                              sha256                                                            what it exercises
+--------------------------------  ----------------------------------------------------------------  ------------------------------------------
+http.cap                          25a72bdf10339f2c29916920c8b9501d294923108de8f29b19aba7cc001ab60d  HTTP GET + DNS, two reconstructable objects
+http_gzip.cap                     79e0ae3b23c0de4289b4cb73901091ac0b744dc417532a84dcd3fb882eaec12e  Content-Encoding: gzip
+http-chunked-gzip.pcap            0a9df2fa7fc8bcda8d336b3ebbf1f6b215a55734721ffbe3ff67a4fa7a4dd703  chunked + gzip, HTTP on port 8080
+http_redirects.pcapng             ff432a6b71d06cd20720f7763e584014edd0a43c3b55981c682d1b7640207abc  48 requests, bodies with no captured end
+dns.cap                           041eeb6f98bb398f1ee8b09651b5b5a84f6a62639f95bf226f9e7b77355d9f28  DNS: A/AAAA/MX/TXT/PTR/ANY, NXDOMAIN
+NTP_sync.pcap                     227c60c42b80e646e7f425b46f5fb1cb3d48ba5be6924c3d55fab67adf258684  UDP, DNS round-robin answer
+pcapng-example.pcapng             e00b21a95b4a3edb672170a685dd1b22dac4892f67f3318753045c2937bab6f8  pcapng, TWO link types (Ethernet + Linux cooked), TLS SNI
+http2-16-ssl.pcapng               3a53d7b87e80bc3a00e9851274f7661a5c51fceffd046cdeda2642d28797e084  TLS ClientHello with ALPN
+imap-ssl.pcapng                   c988a888d2a6f93d70d383eef4b8cd0c27e440266d0f61980f33b94da9a3ad61  TLS after IMAP STARTTLS
+xmpp-ssl.pcapng                   82819c8436f7fb40b5aca27216b9ff5a41ba22f1b7589f045545c176017d5c46  TLS after XMPP <starttls/>
+pgsql-ssl.pcapng                  368cead60515a289abf1faf2b4a5892a787f6e687d2d171cab6d64281bc5f0a1  TLS after PostgreSQL SSLRequest
+nmap_standard_scan.pcap           f59479ce3b783ad0a17833875fc1abb7240c81395559b3e194105aaa9233f2be  real nmap SYN scan, 1,000 ports (NMap-Captures.zip)
+nmap_ACK_scan_on_port_80_2.pcap   dcade767862f4a70d11134559bf397e4af7243684efc8e9dd313e17e0d1d2efa  nmap -f: IPv4 fragments (NMap-Captures.zip)
+teardrop.cap                      e8e4193ae426dabf549cc103c9e93e7d93c6ae049ee9259f1ce2ebdb7315a683  overlapping IPv4 fragments (Teardrop)
+zlip-1.pcap                       47fba059fd1644a5317fb675eb3832836939238371130e960651445fd4502701  DNS name-compression loop exploit (malformed)
+
+The two nmap files are renamed from their extension-less names inside
+NMap-Captures.zip (nmap_standard_scan, nmap_ACK_scan_on_port_80_2); their
+bytes are otherwise unchanged.
+
+Independent cross-check (Step 0 of the Network Analyzer work): the HTTP objects
+rebuilt from http.cap / http_gzip.cap / http-chunked-gzip.pcap, the TLS
+SNI / ALPN / versions of the five TLS captures and the DNS questions of
+dns.cap / http.cap / smtp.pcap / NTP_sync.pcap were compared with scapy 2.7.0's
+separate implementation and matched exactly. (smtp.pcap was part of that
+cross-check but is no longer committed -- see the privacy review below.)
+
+Privacy review (2026-09-22, before the first commit of this directory)
+----------------------------------------------------------------------
+Each capture was checked for personal data at the protocol level (endpoints,
+DNS names, HTTP requests / cookies, SMTP / IMAP / XMPP commands) and with a raw
+byte scan (e-mail addresses, credential keywords, key material). Five of the
+pcapng files embed the TLS key log their authors recorded (a Decryption Secrets
+Block) so that Wireshark can decrypt them; their sessions were therefore
+decrypted too, since anyone holding the file can do the same.
+
+WITHDRAWN
+  smtp.pcap        A real mail submission from a private host to a public mail
+                   server: SMTP AUTH LOGIN with a base64 username and password,
+                   and a message between two personal e-mail addresses. Public,
+                   but a third party's login and correspondence -- not
+                   committed. (The count of committed fixtures is 15, not 16.)
+
+KEPT -- what they contain
+  http.cap, http_gzip.cap, dns.cap, NTP_sync.pcap, teardrop.cap, zlip-1.pcap,
+  nmap_standard_scan.pcap, nmap_ACK_scan_on_port_80_2.pcap
+                   Lab / test traffic between private addresses or to public
+                   project sites (ethereal.com, netbsd.org, isc.org, pool.ntp.org);
+                   host names such as a lab AD domain (utelsystems.local) and a
+                   lab web server ("cerberus"). http_gzip.cap carries one
+                   cookie issued by that lab server. No credentials, no
+                   personal addresses.
+  http-chunked-gzip.pcap, http_redirects.pcapng
+                   Loopback (127.0.0.1) only; the first replays a wireshark.org
+                   response including its Cloudflare cookie.
+  http2-16-ssl.pcapng   Loopback. Decrypted: an HTTP/2 request answered 404.
+  imap-ssl.pcapng       Loopback Dovecot. Decrypted (two TLS epochs, both keys
+                        embedded): CAPABILITY commands only, no login.
+  pgsql-ssl.pcapng      Loopback PostgreSQL. Decrypted: user "test", database
+                        "testdb", an MD5 password hash for that local test
+                        account, and startup parameters.
+  xmpp-ssl.pcapng       To jabber.org. Decrypted: SASL CRAM-MD5, PLAIN and
+                        LOGIN attempts with a placeholder-style test name, all
+                        three rejected by the server (not-authorized) -- no
+                        working credential. The one e-mail address in the file
+                        is in the server's public certificate.
+  pcapng-example.pcapng The pcapng format's reference example: two curl
+                        requests (an IETF pcapng draft, a Wikipedia article).
+                        No cookies were sent by the client. Wikipedia's reply
+                        sets its standard cookies, including GeoIP -- the
+                        city-level location Wikipedia derived for the capture
+                        author's own address in April 2021, readable only via
+                        the key log the author chose to embed.
+
+None contains the owner's identifiers, paths or CortexDF case data.

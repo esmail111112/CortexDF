@@ -1,0 +1,42 @@
+[
+  {
+    "CreateTime": "2026-08-11T11:03:09+00:00",
+    "ExitTime": null,
+    "ImageFileName": "System",
+    "Offset(V)": 196850167390272,
+    "PID": 4,
+    "PPID": 0,
+    "SessionId": null,
+    "Threads": 427,
+    "Wow64": false,
+    "__children": []
+  },
+  {
+    "CreateTime": "1970-01-01T00:00:00+00:00",
+    "ExitTime": "2026-08-11T12:00:00+00:00",
+    "ImageFileName": "gone.exe",
+    "Offset(V)": null,
+    "PID": 6660,
+    "PPID": null,
+    "SessionId": 1,
+    "Threads": null,
+    "Wow64": true,
+    "__children": []
+  },
+  {
+    "ImageFileName": null,
+    "PID": null,
+    "__children": []
+  },
+  {
+    "CreateTime": "N/A",
+    "ExitTime": "-",
+    "ImageFileName": "weird.exe",
+    "Offset(V)": "0x1a2b3c",
+    "PID": "not-a-number",
+    "PPID": "832",
+    "Threads": "5",
+    "Wow64": "True",
+    "__children": []
+  }
+]

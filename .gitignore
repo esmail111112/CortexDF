@@ -1,0 +1,135 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# ---- PyInstaller build output (the .exe is a GitHub Release asset, never committed) ----
+/build/
+/dist/
+*.exe
+*.manifest
+# packaging/CortexDF.spec and packaging/version_info.txt ARE tracked (build config)
+
+# ---- Virtual environments ----
+.venv/
+venv/
+env/
+ENV/
+
+# ---- Test / coverage ----
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.mypy_cache/
+.ruff_cache/
+
+# ---- IDE / OS ----
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# ---- CortexDF runtime data ----
+# Case folders, evidence, and the working database are never committed.
+data/*
+!data/.gitkeep
+
+# Local SQLite / SQLCipher databases
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+# Pre-encryption copies left by app/db/encryption.py -- a full PLAINTEXT dump of
+# the case database. Kept on purpose (never auto-deleted); never committed.
+*.plaintext-backup-*
+*.encrypting-*.tmp
+# Mismatched -wal/-shm files renamed aside at startup by
+# app/db/encryption.py::quarantine_orphan_sidecars. Same class as the backup
+# above: deliberately kept on disk for a human to inspect, never deleted by the
+# app, and never committed. The `*.db-wal` pattern above does NOT cover these --
+# the timestamp suffix means the name no longer ends in `.db-wal`.
+*.orphaned-*
+
+# The portable-mode marker (app/paths.py::PORTABLE_MARKER). It is generated into
+# the demo package under dist/ by packaging/make_demo_build.py; a copy at the
+# repo root would only ever be a local experiment.
+/cortexdf-portable.txt
+
+# ---- Evidence, images, and export bundles (never in version control) ----
+# Memory / disk images, exported event logs, prefetch, hive dumps, and
+# .cortexdf export bundles. Real evidence lives only under data/ (ignored
+# above); these patterns are a backstop against a stray copy anywhere in the
+# tree. Test fixtures under tests/fixtures/ are not matched by these patterns
+# (they are .json/.log/.bin/.pf -- the disk fixtures are sectors and prefetch
+# files taken from the PUBLIC NPS nps-2008-jean image), with ONE deliberate
+# exception re-included below: a synthetic bundle written by CortexDF 1.0.2
+# (no real case data), the backward-compatibility fixture for bundle import.
+*.img
+*.raw
+*.dd
+*.mem
+*.vmem
+*.dmp
+*.lime
+*.E01
+*.e01
+# further segments of a split EWF set (.E02 ... .E99, .EAA ...) and EWF2 / L01 / S01
+*.[Ee][0-9][0-9]
+*.[Ee][A-Za-z][A-Za-z]
+*.[Ee][Xx]01
+*.[LlSs]01
+*.aff
+*.aff4
+*.vhd
+*.vhdx
+*.vmdk
+*.qcow2
+*.vdi
+*.evtx
+# packet captures -- real evidence stays under data/. The re-include is the
+# public Wireshark sample captures the Network Analyzer tests assert against
+# (see tests/fixtures/network/PROVENANCE.txt).
+*.pcap
+*.pcapng
+*.cap
+*.pcap.gz
+*.pcapng.gz
+!tests/fixtures/network/*.pcap
+!tests/fixtures/network/*.pcapng
+!tests/fixtures/network/*.cap
+*.cortexdf
+!tests/fixtures/bundles/cortexdf-1.0.2-full.cortexdf
+# evidence-import staging copies (normally only inside data/)
+*.part
+
+# ---- Distribution zips, presentations, Office documents (build / talk
+#      artefacts, not source -- the zips also contain the .exe) ----
+*.zip
+*.pptx
+*.ppt
+*.docx
+*.xlsx
+
+# ---- Claude Code: the shared production-data guard hook (.claude/hooks/,
+#      .claude/settings.json) IS tracked -- tests/test_data_guard_hook.py needs
+#      it. Personal, machine-local settings are not. ----
+.claude/settings.local.json
+
+# ---- Signing keys / secrets (keys normally live in ~/.cortexdf/, outside
+#      the project -- this is defence in depth) ----
+*.pem
+*.key
+signing_key*
+*PASSPHRASE*
+.cortexdf/

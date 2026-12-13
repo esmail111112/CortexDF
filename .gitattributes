@@ -1,0 +1,16 @@
+# Byte-exact files: never line-ending-converted or diffed as text.
+# The disk fixtures are raw sectors / prefetch files from a real image, the
+# bundle is ciphertext -- a single rewritten byte breaks the tests that check
+# them against known hashes and values.
+*.bin       binary
+*.pf        binary
+*.cortexdf  binary
+*.ico       binary
+*.png       binary
+*.pyd       binary
+*.exe       binary
+# Packet captures (tests/fixtures/network/: public Wireshark sample captures,
+# asserted by SHA-256).
+*.pcap      binary
+*.pcapng    binary
+*.cap       binary

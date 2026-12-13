@@ -1,0 +1,102 @@
+[
+ {
+  "Value": "0xf807eee00000",
+  "Variable": "Kernel Base",
+  "__children": []
+ },
+ {
+  "Value": "0x1ae000",
+  "Variable": "DTB",
+  "__children": []
+ },
+ {
+  "Value": "file:///C:/Python/Lib/site-packages/volatility3/symbols/windows/ntkrnlmp.pdb/B713FE65DB46757416FA7E4A0D0CA594-1.json.xz",
+  "Variable": "Symbols",
+  "__children": []
+ },
+ {
+  "Value": "True",
+  "Variable": "Is64Bit",
+  "__children": []
+ },
+ {
+  "Value": "False",
+  "Variable": "IsPAE",
+  "__children": []
+ },
+ {
+  "Value": "0 WindowsIntel32e",
+  "Variable": "layer_name",
+  "__children": []
+ },
+ {
+  "Value": "1 FileLayer",
+  "Variable": "memory_layer",
+  "__children": []
+ },
+ {
+  "Value": "0xf807efc0aa20",
+  "Variable": "KdVersionBlock",
+  "__children": []
+ },
+ {
+  "Value": "15.26100",
+  "Variable": "Major/Minor",
+  "__children": []
+ },
+ {
+  "Value": "34404",
+  "Variable": "MachineType",
+  "__children": []
+ },
+ {
+  "Value": "12",
+  "Variable": "KeNumberProcessors",
+  "__children": []
+ },
+ {
+  "Value": "2026-08-29 08:52:04+00:00",
+  "Variable": "SystemTime",
+  "__children": []
+ },
+ {
+  "Value": "C:\\WINDOWS",
+  "Variable": "NtSystemRoot",
+  "__children": []
+ },
+ {
+  "Value": "NtProductWinNt",
+  "Variable": "NtProductType",
+  "__children": []
+ },
+ {
+  "Value": "10",
+  "Variable": "NtMajorVersion",
+  "__children": []
+ },
+ {
+  "Value": "0",
+  "Variable": "NtMinorVersion",
+  "__children": []
+ },
+ {
+  "Value": "10",
+  "Variable": "PE MajorOperatingSystemVersion",
+  "__children": []
+ },
+ {
+  "Value": "0",
+  "Variable": "PE MinorOperatingSystemVersion",
+  "__children": []
+ },
+ {
+  "Value": "34404",
+  "Variable": "PE Machine",
+  "__children": []
+ },
+ {
+  "Value": "Tue Mar 27 20:18:25 2091",
+  "Variable": "PE TimeDateStamp",
+  "__children": []
+ }
+]

@@ -1,0 +1,81 @@
+PySide6>=6.6
+# >=9.0.3: earlier pytest is affected by PYSEC-2026-1845 (predictable
+# /tmp/pytest-of-<user> dir -> local DoS / possible priv-esc on UNIX; not
+# reachable on Windows, but the fix is free). Dev/test dependency only.
+pytest>=9.0.3
+
+# Stage 8 Part A -- report generator. Jinja2 renders the HTML report template.
+Jinja2>=3.1
+# PDF reports (1.0.9) are laid out by Qt (PySide6, already required) -- no
+# WeasyPrint / GTK and no QtWebEngine. See app/core/report_pdf.py.
+
+# Stage 8 Part B -- .cortexdf export/import bundle: AES-256-GCM encryption,
+# scrypt key derivation, Ed25519 signing. Prebuilt wheels, no native build.
+cryptography>=42
+
+# At-rest encryption of the live case database (SQLCipher / AES-256).
+# `sqlcipher3-wheels` is the prebuilt-wheel distribution -- it ships the
+# SQLCipher amalgamation compiled, so there is no native build to fight (the
+# plain `sqlcipher3` sdist would need one). `keyring` holds the randomly
+# generated 256-bit database key in the OS credential store (Windows
+# Credential Manager), because there is no app-level password to derive a key
+# from yet -- see README "Security considerations". Both are OPTIONAL in the
+# sense that CortexDF starts without them, on a PLAINTEXT database, and says
+# so; they are required for the database to be encrypted at all.
+sqlcipher3-wheels>=0.5.7
+keyring>=25.0
+
+# Stage 3 -- RAM analysis. CortexDF shells out to the `vol` CLI this installs.
+# Non-integration tests use recorded fixtures and do NOT need this installed,
+# but the RAM Analysis feature does.
+volatility3>=2.5
+
+# Stage 4 -- Disk analysis (NTFS $MFT / Prefetch / Registry, limited scope).
+# All pure-Python, no native builds. Non-integration tests build format-valid
+# fixtures and need dissect.ntfs + regipy importable; the Prefetch parser is
+# in-tree.
+dissect.ntfs>=3.10
+dissect.volume>=3.0
+# E01 (EWF1) images, including split .E01/.E02/... sets: dissect.evidence is a
+# pure-Python EWF reader (pyewf/libewf would be a native build). Verified on
+# the NPS nps-2008-jean image: the MD5 of all 10 GiB read through it equals the
+# MD5 stored in the image by the acquisition tool.
+dissect.evidence>=3.13
+# ext2/3/4 (Linux) volumes: file listing with timestamps. Pure Python.
+dissect.extfs>=3.15
+# dissect.util is a transitive dep of every dissect.* package above, but
+# app/core/disk_artifacts.py imports `dissect.util.stream` directly, so pin it.
+dissect.util>=3
+regipy>=6.0
+
+# Stage 5 -- Log analysis (Windows Event Log / Sysmon EVTX, Windows Firewall
+# log). `python-evtx` was evaluated first and rejected: it raises KeyError on
+# BinXML variant types present in real modern EVTX. `dissect.eventlog` parsed
+# 6000 real records with zero errors. The Windows Firewall parser and rule
+# engine are in-tree, no library needed.
+dissect.eventlog>=3.5
+
+# Network analysis -- packet captures (PCAP / PCAPNG). Pure Python, no
+# dependencies, no native build. Chosen over scapy after both were measured on
+# the same real Wireshark sample captures: identical packet / DNS / HTTP / TLS
+# results, dpkt ~16x faster (92k vs 5.7k packets/s) and a lighter import.
+# pyshark was not used: it drives the external tshark binary, the same class of
+# native dependency avoided for pyewf / pytsk3. The pcap / pcapng file framing
+# is in-tree (app/core/pcap_reader.py) because dpkt's pcapng reader applies the
+# first interface's link type to every packet of a multi-interface capture.
+dpkt>=1.9.8
+
+# --- OPTIONAL: one test only ----------------------------------------------------
+# tests/test_bundle_streaming.py::test_peak_memory_does_not_scale_with_evidence_size
+# measures peak RSS to prove the streaming export/import is memory-bounded. It
+# needs `psutil`; without it that single test is skipped (pytest.importorskip),
+# every other test still runs.
+#   pip install psutil
+
+# --- OPTIONAL: AI Case Explanation module (post-Stage-8) --------------------
+# Narrates the already-computed Attack Chain / Risk Score / MITRE data into
+# prose with a LOCAL Ollama model. There is NO Python dependency -- the client
+# is stdlib `urllib` and talks only to a loopback address. Ollama itself is an
+# external tool the investigator installs separately (https://ollama.com);
+# `ollama pull llama3.2:3b` is the practical default. When Ollama is absent the
+# feature's UI entry point is simply disabled and nothing else changes.

@@ -1,0 +1,24 @@
+[
+  {
+    "Args": "\"C:\\Windows\\system32\\svchost.exe\" -k netsvcs -p",
+    "PID": 1024,
+    "Process": "svchost.exe",
+    "__children": []
+  },
+  {
+    "Args": null,
+    "PID": 4,
+    "Process": "System",
+    "__children": []
+  },
+  {
+    "Args": "Required memory at 0x20 is inaccessible (swapped)",
+    "PID": 7788,
+    "Process": "exited.exe",
+    "__children": []
+  },
+  {
+    "PID": 9000,
+    "__children": []
+  }
+]
